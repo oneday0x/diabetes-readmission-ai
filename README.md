@@ -26,9 +26,9 @@ The raw files are not stored in this repo. Download the dataset and place `diabe
 - **Patient-wise cross-validation:** 5-fold `StratifiedGroupKFold`, repeated 20 times with different shuffles. All encounters of one patient stay in the same fold, so no patient appears in both training and test data.
 - **Blocks:** the 5 fold scores of one repeat are averaged, which gives 20 blocks per model.
 - **Measures:** AUROC, AUPRC, PPV, TPR and F1 (macro, micro and weighted versions) and the Brier score, 16 in total. The decision threshold for PPV, TPR and F1 is the training prevalence.
-- **Tests:** Friedman test (the rank-based, non-parametric counterpart of repeated-measures ANOVA), then paired Wilcoxon signed-rank tests for every model pair.
+- **Tests:** Friedman ANOVA (the rank-based, non-parametric version of repeated-measures ANOVA), then paired Wilcoxon signed-rank tests for every model pair.
 - **Multiple-comparison corrections:** Holm, Hochberg, Hommel, Finner, Shaffer and Bergmann–Hommel were all implemented and compared.
-- **Effect sizes:** raw mean difference with bootstrap 95% CI, paired Cohen's d, rank-biserial correlation, and Kendall's W.
+- **Effect sizes:** raw mean difference with bootstrap 95% CI, paired Cohen's d, rank-biserial correlation, Kendall's W, and eta squared and partial eta squared (with bootstrap 95% CIs).
 - **Confidence intervals:** (a) a plain t-interval over the 20 blocks, which only captures reshuffling noise, and (b) the Nadeau–Bengio corrected interval, which accounts for overlapping training sets and is much wider.
 - **Verification:** the statistics were recomputed independently in R (`scripts/`).
 
@@ -54,6 +54,7 @@ Key points:
 - With 20 blocks the p-values are tiny, so statistical significance alone says little. The effect sizes matter: the best AUROC gap between the interpretable Logistic Regression and the best black box is about 0.011.
 - Under the Nadeau–Bengio interval (half-width about ±0.005 for AUROC), HistGradientBoosting and Random Forest cannot be separated.
 - All six correction methods give the same decisions on these tests.
+- - Eta squared and partial eta squared are between 0.90 and 0.999 for all 16 measures. This means the choice of model explains most of the variance compared with the reshuffling noise, so the ranking of the models is stable. It does not say that the gap is large in practice.
 - Whether a difference of this size is clinically relevant is an open question. There is no agreed minimal clinically important difference for this task.
 
 The calibration curves are in `results/experiment1/calibration_4models.png`.
