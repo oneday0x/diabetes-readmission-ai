@@ -1,0 +1,27 @@
+kind,model,method,mean,ci,min
+SHAP vs permutation,LogReg,,0.7403979180549403,0.03256519164319846,
+SHAP vs permutation,EBM,,0.7003040976538726,0.04916860062323887,
+SHAP vs permutation,GradBoost,,0.7771801765347106,0.03887862374413785,
+SHAP vs permutation,RandomForest,,0.7311464404799424,0.0425171767276812,
+model vs model,LogReg vs EBM,SHAP,0.9281814539687181,0.0069661700362472784,
+model vs model,LogReg vs GradBoost,SHAP,0.8739542866848392,0.009184961278001062,
+model vs model,LogReg vs RandomForest,SHAP,0.830789728649969,0.00886103265089789,
+model vs model,EBM vs GradBoost,SHAP,0.9450528602299337,0.007291805676656993,
+model vs model,EBM vs RandomForest,SHAP,0.9125232160838115,0.00464854085063916,
+model vs model,GradBoost vs RandomForest,SHAP,0.9574102932512222,0.0034151497790288776,
+Kendall's W of 4 models,all,SHAP,0.9261773255813953,0.003602066255351924,
+model vs model,LogReg vs EBM,permutation,0.8538503917407063,0.030614448318273133,
+model vs model,LogReg vs GradBoost,permutation,0.65946390358637,0.04956561745512508,
+model vs model,LogReg vs RandomForest,permutation,0.6424935616463341,0.041409106112731374,
+model vs model,EBM vs GradBoost,permutation,0.6930108725955474,0.045808866494743854,
+model vs model,EBM vs RandomForest,permutation,0.645289841199596,0.04152277334550814,
+model vs model,GradBoost vs RandomForest,permutation,0.711441127331041,0.034162894137621046,
+Kendall's W of 4 models,all,permutation,0.7196877202255109,0.022060590067128124,
+stability between blocks,LogReg,SHAP,0.9740917906717163,,0.9478026824306062
+stability between blocks,LogReg,permutation,0.6425712992024364,,0.3387614906084396
+stability between blocks,EBM,SHAP,0.9705808576384267,,0.9375616631430586
+stability between blocks,EBM,permutation,0.5620079752079689,,0.16407494150072
+stability between blocks,GradBoost,SHAP,0.9718338709830516,,0.950171506892134
+stability between blocks,GradBoost,permutation,0.6715455758789476,,0.4010493781564518
+stability between blocks,RandomForest,SHAP,0.9885924711023294,,0.975944530918353
+stability between blocks,RandomForest,permutation,0.6120566174102945,,0.15241847327548927
