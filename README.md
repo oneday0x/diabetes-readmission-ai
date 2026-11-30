@@ -32,7 +32,7 @@ The raw files are not stored in this repo. Download the dataset and place `diabe
 - **Confidence intervals:** (a) a plain t-interval over the 20 blocks, which only captures reshuffling noise, and (b) the Nadeau–Bengio corrected interval, which accounts for overlapping training sets and is much wider.
 - **Verification:** the statistics were recomputed independently in R (`scripts/`).
 
-## Main results
+## Main results (Experiment 1)
 
 Mean ± standard deviation over the 20 blocks:
 
@@ -54,10 +54,28 @@ Key points:
 - With 20 blocks the p-values are tiny, so statistical significance alone says little. The effect sizes matter: the best AUROC gap between the interpretable Logistic Regression and the best black box is about 0.011.
 - Under the Nadeau–Bengio interval (half-width about ±0.005 for AUROC), HistGradientBoosting and Random Forest cannot be separated.
 - All six correction methods give the same decisions on these tests.
-- - Eta squared and partial eta squared are between 0.90 and 0.999 for all 16 measures. This means the choice of model explains most of the variance compared with the reshuffling noise, so the ranking of the models is stable. It does not say that the gap is large in practice.
+- Eta squared and partial eta squared are between 0.90 and 0.999 for all 16 measures. This means the choice of model explains most of the variance compared with the reshuffling noise, so the ranking of the models is stable. It does not say that the gap is large in practice.
 - Whether a difference of this size is clinically relevant is an open question. There is no agreed minimal clinically important difference for this task.
 
-The calibration curves are in `results/experiment1/calibration_4models.png`.
+
+## Experiment 2: feature importance
+
+Which features does each model rely on, do the interpretable models and the black boxes agree, and are the explanations correct?
+
+- **Design:** 20 blocks (fold 0 of each of the 20 repeats from Experiment 1, the same patient-wise splits). Importance is measured per original column (44 features).
+- **Methods:** SHAP (200 test rows per block; for LogReg and EBM it equals the model's own explanation) and permutation importance (AUROC drop, 5,000 test rows, 5 shuffles).
+- **Statistics:** mean share ± 95% CI over the 20 blocks, Spearman correlation and Kendall's W for agreement, stability between blocks, Friedman ANOVA with Holm correction.
+- **Truth check (remove and retrain):** each model retrained without its top 2 or top 5 features, against 2 or 5 random features; Wilcoxon test with Holm correction.
+
+Key results:
+
+- All four models rely on the same two features: `number_inpatient` (earlier inpatient stays) and `discharge_disposition_id` (where the patient was discharged to).
+- Under SHAP the four models rank the features almost identically: Kendall's W = 0.926 ± 0.004 (EBM vs GradBoost 0.945).
+- SHAP rankings are very stable between blocks (0.97–0.99); permutation importance is stable only for the top features (0.56–0.67 overall).
+- The models agree on the order but differ in how much weight they give each feature (Friedman ANOVA significant for all top features).
+- Removing the top 2 features costs 0.055–0.063 AUROC; removing 2 random features costs about 0.0004, in 20 of 20 blocks for every model.
+
+![Top 3 features by SHAP, 20 blocks per model](results/experiment2/violin_top3_SHAP.png)
 
 ## Repository structure
 
@@ -67,7 +85,8 @@ pyproject.toml, poetry.lock   Python environment (Poetry)
 data/                         raw dataset (not uploaded)
 notebooks/                    00_exploration.ipynb: the full experiment
 scripts/                      R scripts that verify the Python results
-results/                      results tables, figures, per-measure score matrices
+results/experiment1/          Experiment 1: performance, statistics, figures
+results/experiment2/          Experiment 2: feature importance, agreement, truth check
 ```
 
 ## How to reproduce
@@ -79,4 +98,4 @@ results/                      results tables, figures, per-measure score matrice
 
 ## Status
 
-Experiment 1 (predictive performance and statistics) is done. Planned next: Experiment 2 (feature importance) and Experiment 3 (surrogate decision tree explaining the black box).
+Experiment 1 (predictive performance and statistics) and Experiment 2 (feature importance, agreement and truth check) are done. Next: Experiment 3 (surrogate decision tree explaining the black box).
