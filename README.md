@@ -83,8 +83,11 @@ Key results:
 README.md
 pyproject.toml, poetry.lock   Python environment (Poetry)
 data/                         raw dataset (not uploaded)
-notebooks/                    00_exploration.ipynb: the full experiment
-scripts/                      R scripts that verify the Python results
+src/                          shared code: data, models, cross-validation, statistics, importance
+experiments/                  one runnable script per experiment
+notebooks/                    01_, 02_: read the results and show tables and figures
+notebooks/archive/            00_full_development_log.ipynb: the original working notebook
+scripts/                      R scripts that verify the Python statistics
 results/experiment1/          Experiment 1: performance, statistics, figures
 results/experiment2/          Experiment 2: feature importance, agreement, truth check
 ```
@@ -93,8 +96,18 @@ results/experiment2/          Experiment 2: feature importance, agreement, truth
 
 1. Install the Python environment: `poetry install`
 2. Put `diabetic_data.csv` and `IDS_mapping.csv` in `data/`.
-3. Run `notebooks/00_exploration.ipynb`. The cross-validation cells take several hours.
-4. Run the R checks from the repository root, for example: `Rscript scripts/effect_check.R`
+3. From the repository root, run each experiment:
+
+```
+python -m experiments.exp1_performance run        # 20 x 5 patient-wise CV (several hours)
+python -m experiments.exp1_performance all        # statistics and figures (seconds)
+python -m experiments.exp2_feature_importance run    # SHAP + permutation (about 3.5 h)
+python -m experiments.exp2_feature_importance truth  # remove and retrain (about 1.5 h)
+python -m experiments.exp2_feature_importance all    # statistics and figures (seconds)
+```
+
+4. Open `notebooks/01_exp1_performance.ipynb` and `notebooks/02_exp2_feature_importance.ipynb` to see the results.
+5. Run the R checks from the repository root, for example: `Rscript scripts/effect_check.R`
 
 ## Status
 
