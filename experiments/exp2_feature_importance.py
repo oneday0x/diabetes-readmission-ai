@@ -115,19 +115,7 @@ def analyze():
     print(A.round(3).to_string(index=False))
 
 
-# readable names for the figures (the data keeps the original column names)
-LABELS = {
-    "number_inpatient": "Prior inpatient stays", "discharge_disposition_id": "Discharge destination",
-    "medical_specialty": "Admitting specialty", "diag_1_group": "Primary diagnosis group",
-    "diag_2_group": "Secondary diagnosis group", "diag_3_group": "Third diagnosis group",
-    "payer_code": "Payer (insurance)", "number_diagnoses": "Number of diagnoses",
-    "number_emergency": "Prior emergency visits", "number_outpatient": "Prior outpatient visits",
-    "diabetesMed": "On diabetes medication", "insulin": "Insulin", "age": "Age group",
-    "admission_source_id": "Admission source", "admission_type_id": "Admission type",
-    "num_medications": "Number of medications", "num_lab_procedures": "Number of lab tests",
-    "time_in_hospital": "Days in hospital", "metformin": "Metformin", "A1Cresult": "HbA1c result",
-}
-label = lambda f: LABELS.get(f, f)
+label = lambda f: f                                                     # figures show the original column names
 TOP3 = ["number_inpatient", "discharge_disposition_id", "medical_specialty"]
 BAND = "#f1f3f5"
 
