@@ -115,6 +115,23 @@ def analyze():
     print(A.round(3).to_string(index=False))
 
 
+# readable names for the figures (the data keeps the original column names)
+LABELS = {
+    "number_inpatient": "Prior inpatient stays", "discharge_disposition_id": "Discharge destination",
+    "medical_specialty": "Admitting specialty", "diag_1_group": "Primary diagnosis group",
+    "diag_2_group": "Secondary diagnosis group", "diag_3_group": "Third diagnosis group",
+    "payer_code": "Payer (insurance)", "number_diagnoses": "Number of diagnoses",
+    "number_emergency": "Prior emergency visits", "number_outpatient": "Prior outpatient visits",
+    "diabetesMed": "On diabetes medication", "insulin": "Insulin", "age": "Age group",
+    "admission_source_id": "Admission source", "admission_type_id": "Admission type",
+    "num_medications": "Number of medications", "num_lab_procedures": "Number of lab tests",
+    "time_in_hospital": "Days in hospital", "metformin": "Metformin", "A1Cresult": "HbA1c result",
+}
+label = lambda f: LABELS.get(f, f)
+TOP3 = ["number_inpatient", "discharge_disposition_id", "medical_specialty"]
+BAND = "#f1f3f5"
+
+
 def _violin(ax, x, v, color, half=0.35):
     if v.std() == 0:
         return
@@ -124,38 +141,50 @@ def _violin(ax, x, v, color, half=0.35):
     ax.fill_betweenx(yy, x - d, x + d, facecolor=color, edgecolor=color, alpha=0.35, linewidth=1.2, zorder=1)
 
 
+def _clean(ax):
+    for s in ["top", "right"]:
+        ax.spines[s].set_visible(False)
+
+
 def figures():
     imp, S = _shares(), pd.read_csv(EXP2 / "importance_summary.csv")
     rng = np.random.default_rng(0)
     for me in METHODS:                                                          # violins of the top 3 features
         fig, axes = plt.subplots(1, 3, figsize=(15, 4.9))
-        for ax, f in zip(axes, ["number_inpatient", "discharge_disposition_id", "medical_specialty"]):
+        for ax, f in zip(axes, TOP3):
             for i, mo in enumerate(MODELS):
                 v = 100 * imp[(imp.method == me) & (imp.model == mo) & (imp.feature == f)]["share"].values
                 _violin(ax, i, v, COLORS[mo])
                 ax.scatter(i + rng.uniform(-0.12, 0.12, len(v)), v, s=18, color=COLORS[mo], edgecolor="white", linewidth=0.5, zorder=3)
                 ax.errorbar(i, v.mean(), yerr=t_halfwidth(v), color="#1c2430", capsize=5, linewidth=2.2, marker="o", markersize=6, zorder=4)
             ax.set_xticks(range(4)); ax.set_xticklabels(MODELS, fontsize=11)
-            ax.set_title(f, fontsize=13); ax.set_ylabel(f"share of {me} importance (%)", fontsize=11)
-            ax.grid(axis="y", color="#e3e6ea"); ax.set_axisbelow(True)
-            for s in ["top", "right"]: ax.spines[s].set_visible(False)
-        h = [Line2D([0], [0], color="#1c2430", marker="o", linewidth=2.2, label="mean ± 95% CI over the 20 blocks"),
-             Line2D([0], [0], marker="o", color="none", markerfacecolor="#999999", markersize=6, label="one dot = one block")]
+            ax.set_title(label(f), fontsize=13)
+            ax.set_ylabel(f"Share of the model's {me} importance (%)", fontsize=11)
+            ax.grid(axis="y", color="#e3e6ea"); ax.set_axisbelow(True); _clean(ax)
+        h = [Line2D([0], [0], color="#1c2430", marker="o", linewidth=2.2, label="Mean ± 95% CI over the 20 blocks"),
+             Line2D([0], [0], marker="o", color="none", markerfacecolor="#999999", markersize=6, label="One dot = one block")]
         fig.legend(handles=h, loc="lower center", ncol=2, frameon=False, fontsize=10.5)
         fig.tight_layout(rect=[0, 0.07, 1, 1]); fig.savefig(EXP2 / f"violin_top3_{me}.png", dpi=200); plt.close(fig)
-    for me in METHODS:                                                          # top-10 with error bars
-        order = S[S.method == me].groupby("feature")["mean"].mean().sort_values(ascending=False).head(10).index[::-1]
-        fig, ax = plt.subplots(figsize=(11, 6.5))
-        for i, mo in enumerate(MODELS):
-            g = S[(S.method == me) & (S.model == mo)].set_index("feature").loc[order]
-            ax.errorbar(100 * g["mean"], np.arange(len(order)) + (i - 1.5) * 0.18, xerr=100 * g["ci_halfwidth"],
-                        fmt="o", color=COLORS[mo], capsize=4, markersize=6, linewidth=1.6, label=mo)
-        ax.set_xlim(left=0); ax.set_yticks(range(len(order))); ax.set_yticklabels(order, fontsize=11)
-        ax.set_xlabel(f"share of total {me} importance (%), mean ± 95% CI over the 20 blocks", fontsize=11)
-        ax.set_title(f"Top 10 features by {me}", fontsize=13)
-        ax.grid(axis="x", color="#e3e6ea"); ax.set_axisbelow(True)
-        for s in ["top", "right"]: ax.spines[s].set_visible(False)
-        ax.legend(frameon=False, fontsize=10.5, loc="lower right")
+
+    order_models = MODELS                                                       # top to bottom inside each row, same as the legend
+    offsets = {mo: 0.27 - 0.18 * i for i, mo in enumerate(order_models)}
+    for me in METHODS:                                                          # top-10 dot plot with error bars
+        top = S[S.method == me].groupby("feature")["mean"].mean().sort_values(ascending=False).head(10).index
+        rows = list(top[::-1])                                                  # most important at the top
+        fig, ax = plt.subplots(figsize=(11, 6.8))
+        for r in range(len(rows)):                                              # a light band on every other feature
+            if (len(rows) - 1 - r) % 2 == 0:
+                ax.axhspan(r - 0.5, r + 0.5, color=BAND, zorder=0, linewidth=0)
+        for mo in order_models:
+            g = S[(S.method == me) & (S.model == mo)].set_index("feature").loc[rows]
+            ax.errorbar(100 * g["mean"], np.arange(len(rows)) + offsets[mo], xerr=100 * g["ci_halfwidth"],
+                        fmt="o", color=COLORS[mo], capsize=3.5, markersize=6, linewidth=1.6, label=mo, zorder=3)
+        ax.set_ylim(-0.5, len(rows) - 0.5); ax.set_xlim(left=0)
+        ax.set_yticks(range(len(rows))); ax.set_yticklabels([label(f) for f in rows], fontsize=11.5)
+        ax.tick_params(axis="y", length=0)
+        ax.set_xlabel(f"Share of the model's total {me} importance (%)\nDot = mean over the 20 blocks · bar = 95% CI", fontsize=11)
+        ax.grid(axis="x", color="#e3e6ea", zorder=1); ax.set_axisbelow(True); _clean(ax); ax.spines["left"].set_visible(False)
+        ax.legend(frameon=False, fontsize=10.5, loc="lower right", title="Model", title_fontsize=10.5)
         fig.tight_layout(); fig.savefig(EXP2 / f"top10_{me}.png", dpi=200); plt.close(fig)
 
 
