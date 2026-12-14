@@ -6,7 +6,8 @@ Steps (run from the repository root):
     python -m experiments.exp2_feature_importance figures      # top-10 and violin figures
     python -m experiments.exp2_feature_importance truth        # remove-and-retrain check (about 1.5 h, resumable)
     python -m experiments.exp2_feature_importance truth-stats  # statistics of the truth check
-    python -m experiments.exp2_feature_importance all          # analyze + figures + truth-stats
+    python -m experiments.exp2_feature_importance posthoc      # model-pair tests, effect sizes, stability test
+    python -m experiments.exp2_feature_importance all          # analyze + figures + truth-stats + posthoc
 
 Design: block = fold 0 of each of the 20 repeats (the same patient-wise splits as Experiment 1).
 SHAP on 200 random test rows per block, permutation importance on 5,000 rows with 5 shuffles.
@@ -228,12 +229,63 @@ def truth_stats():
     print(R.drop(columns="removed_top").round(4).to_string(index=False))
 
 
+TOP_FEATURES = ["number_inpatient", "discharge_disposition_id", "medical_specialty", "payer_code", "diag_1_group",
+                "number_diagnoses", "number_emergency", "diabetesMed", "insulin"]
+
+
+def posthoc():
+    """After Friedman: Wilcoxon-Holm for the 6 model pairs per top feature, with effect sizes;
+    and a formal test that SHAP rankings are more stable than permutation rankings."""
+    imp = _shares()
+    q = t_dist.ppf(0.975, N_REPEATS - 1)
+    rows = []
+    for me in METHODS:
+        for f in TOP_FEATURES:
+            S = imp[(imp.method == me) & (imp.feature == f)].pivot(index="repeat", columns="model", values="share")[MODELS] * 100
+            W = friedmanchisquare(*[S[m] for m in MODELS]).statistic / (len(S) * (len(MODELS) - 1))
+            for a, b in itertools.combinations(MODELS, 2):
+                d = S[a] - S[b]
+                r = rankdata(np.abs(d))
+                rows.append(dict(method=me, feature=f, kendall_W=W, pair=f"{a} - {b}", diff=d.mean(),
+                                 ci=q * d.std(ddof=1) / np.sqrt(len(d)), cohen_d=d.mean() / d.std(ddof=1),
+                                 rank_biserial=(r[d > 0].sum() - r[d < 0].sum()) / r.sum(), p=wilcoxon(S[a], S[b]).pvalue))
+    P = pd.DataFrame(rows)
+    P["holm_p"] = P.groupby(["method", "feature"])["p"].transform(lambda p: holm(p.values))
+    P.to_csv(EXP2 / "posthoc_top_features.csv", index=False)
+    for me in METHODS:
+        s = P[P.method == me]
+        print(f"{me}: {(s.holm_p < 0.05).sum()}/{len(s)} pairs significant, "
+              f"{((s.holm_p < 0.05) & (s.cohen_d.abs() >= 0.8)).sum()} with |d| >= 0.8")
+
+    # stability: each block's ranking vs the other blocks (Spearman on shares), 20 values per model and method
+    stab = {}
+    for mo in MODELS:
+        for me in METHODS:
+            V = imp[(imp.model == mo) & (imp.method == me)].pivot(index="repeat", columns="feature", values="share")
+            R = V.T.corr(method="spearman").to_numpy().copy()
+            np.fill_diagonal(R, np.nan)
+            stab[(mo, me)] = np.nanmean(R, axis=1)
+    rows = []
+    for mo in MODELS:
+        sh, pe = stab[(mo, "SHAP")], stab[(mo, "permutation")]
+        d = sh - pe
+        rows.append(dict(model=mo, shap=sh.mean(), shap_ci=q * sh.std(ddof=1) / np.sqrt(len(sh)),
+                         perm=pe.mean(), perm_ci=q * pe.std(ddof=1) / np.sqrt(len(pe)),
+                         diff=d.mean(), diff_ci=q * d.std(ddof=1) / np.sqrt(len(d)), cohen_d=d.mean() / d.std(ddof=1),
+                         shap_higher=f"{(d > 0).sum()}/{len(d)}", p=wilcoxon(sh, pe).pvalue))
+    T = pd.DataFrame(rows)
+    T["holm_p"] = holm(T["p"].values)
+    T.to_csv(EXP2 / "stability_test.csv", index=False)
+    print(T.round(4).to_string(index=False))
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["run", "analyze", "figures", "truth", "truth-stats", "all"])
+    ap.add_argument("step", choices=["run", "analyze", "figures", "truth", "truth-stats", "posthoc", "all"])
     a = ap.parse_args()
     if a.step == "run": run()
     if a.step in ("analyze", "all"): analyze()
     if a.step in ("figures", "all"): figures()
     if a.step == "truth": truth()
     if a.step in ("truth-stats", "all"): truth_stats()
+    if a.step in ("posthoc", "all"): posthoc()
