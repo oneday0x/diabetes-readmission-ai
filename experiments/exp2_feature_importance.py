@@ -32,7 +32,7 @@ from src.config import COLORS, EXP2, MODELS, N_REPEATS
 from src.cv import splits
 from src.data import load_data
 from src.models import make_models
-from src.stats import holm, t_halfwidth
+from src.stats import eta_squared, holm, rank_biserial, t_halfwidth, wilcoxon_r
 
 warnings.filterwarnings("ignore")
 LONG = EXP2 / "importance_long.csv"
@@ -243,19 +243,23 @@ def posthoc():
         for f in TOP_FEATURES:
             S = imp[(imp.method == me) & (imp.feature == f)].pivot(index="repeat", columns="model", values="share")[MODELS] * 100
             W = friedmanchisquare(*[S[m] for m in MODELS]).statistic / (len(S) * (len(MODELS) - 1))
+            eta2, partial_eta2 = eta_squared(S[MODELS].values)
             for a, b in itertools.combinations(MODELS, 2):
                 d = S[a] - S[b]
                 r = rankdata(np.abs(d))
-                rows.append(dict(method=me, feature=f, kendall_W=W, pair=f"{a} - {b}", diff=d.mean(),
+                rows.append(dict(method=me, feature=f, kendall_W=W, eta2=eta2, partial_eta2=partial_eta2,
+                                 pair=f"{a} - {b}", diff=d.mean(),
                                  ci=q * d.std(ddof=1) / np.sqrt(len(d)), cohen_d=d.mean() / d.std(ddof=1),
-                                 rank_biserial=(r[d > 0].sum() - r[d < 0].sum()) / r.sum(), p=wilcoxon(S[a], S[b]).pvalue))
+                                 rank_biserial=(r[d > 0].sum() - r[d < 0].sum()) / r.sum(), wilcoxon_r=wilcoxon_r(d.values),
+                                 p=wilcoxon(S[a], S[b]).pvalue))
     P = pd.DataFrame(rows)
     P["holm_p"] = P.groupby(["method", "feature"])["p"].transform(lambda p: holm(p.values))
     P.to_csv(EXP2 / "posthoc_top_features.csv", index=False)
     for me in METHODS:
         s = P[P.method == me]
         print(f"{me}: {(s.holm_p < 0.05).sum()}/{len(s)} pairs significant, "
-              f"{((s.holm_p < 0.05) & (s.cohen_d.abs() >= 0.8)).sum()} with |d| >= 0.8")
+              f"{((s.holm_p < 0.05) & (s.wilcoxon_r.abs() >= 0.5)).sum()} with |Wilcoxon r| >= 0.5 (large); "
+              f"eta2 range {s.eta2.min():.3f} to {s.eta2.max():.3f}")
 
     # stability: each block's ranking vs the other blocks (Spearman on shares), 20 values per model and method
     stab = {}
@@ -272,6 +276,7 @@ def posthoc():
         rows.append(dict(model=mo, shap=sh.mean(), shap_ci=q * sh.std(ddof=1) / np.sqrt(len(sh)),
                          perm=pe.mean(), perm_ci=q * pe.std(ddof=1) / np.sqrt(len(pe)),
                          diff=d.mean(), diff_ci=q * d.std(ddof=1) / np.sqrt(len(d)), cohen_d=d.mean() / d.std(ddof=1),
+                         wilcoxon_r=wilcoxon_r(d), rank_biserial=rank_biserial(d),
                          shap_higher=f"{(d > 0).sum()}/{len(d)}", p=wilcoxon(sh, pe).pvalue))
     T = pd.DataFrame(rows)
     T["holm_p"] = holm(T["p"].values)

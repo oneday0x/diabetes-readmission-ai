@@ -1,4 +1,4 @@
-"""Statistics used in Experiments 1 and 2.
+"""Statistics used in Experiments 1, 2 and 3.
 
 Friedman ANOVA + paired Wilcoxon, the Holm family of corrections, effect sizes,
 confidence intervals (20-block t-interval and Nadeau-Bengio), eta squared.
@@ -112,6 +112,31 @@ def rank_biserial(d):
     return (r[d > 0].sum() - r[d < 0].sum()) / r.sum()
 
 
+def wilcoxon_r(d):
+    """Wilcoxon effect size r = Z / sqrt(N) for paired differences d (N = number of pairs).
+    Z from the normal approximation of the signed-rank statistic, with tie correction;
+    zero differences are dropped, as in the Wilcoxon test. Sign: positive = first better.
+    0.1 small, 0.3 medium, 0.5 large."""
+    d = np.asarray(d, float)
+    N = len(d)
+    d = d[d != 0]
+    n = len(d)
+    if n == 0:
+        return 0.0
+    r = rankdata(np.abs(d))
+    t_plus = r[d > 0].sum()
+    _, counts = np.unique(np.abs(d), return_counts=True)
+    var = n * (n + 1) * (2 * n + 1) / 24 - (counts ** 3 - counts).sum() / 48
+    z = (t_plus - n * (n + 1) / 4) / np.sqrt(var)
+    return z / np.sqrt(N)
+
+
+def eta_squared(X):
+    """Eta squared and partial eta squared of a one-way repeated-measures ANOVA on a (blocks x conditions) matrix."""
+    ssm, ssb, sse, sst = anova_parts(np.asarray(X, float))
+    return float(ssm / sst), float(ssm / (ssm + sse))
+
+
 def boot_ci_mean(d, rng, B=10000):
     """Percentile bootstrap 95% CI of the mean of d."""
     idx = rng.integers(0, len(d), size=(B, len(d)))
@@ -125,7 +150,7 @@ def pair_effects(d, rng):
     sd = d.std(ddof=1)
     return {"mean_diff": d.mean(), "ci_low": lo, "ci_high": hi,
             "cohens_d_paired": d.mean() / sd if sd > 0 else np.nan,
-            "rank_biserial": rank_biserial(d), "wins_of_20": int((d > 0).sum())}
+            "rank_biserial": rank_biserial(d), "wilcoxon_r": wilcoxon_r(d), "wins_of_20": int((d > 0).sum())}
 
 # ---------------------------------------------------------------- confidence intervals
 
