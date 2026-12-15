@@ -1,7 +1,7 @@
 [project]
 name = "ai-project"
 version = "0.1"
-description = "Advanced topics in AI. Train 2 different models with 5 flods."
+description = "Interpretable model versus explained black box in hospital readmission prediction (PWr, Advanced Topics in AI)"
 authors = [
     {name = "abdelhkam74"}
 ]
@@ -14,7 +14,9 @@ dependencies = [
     "matplotlib (>=3.11.2,<4.0.0)",
     "seaborn (>=0.13.2,<0.14.0)",
     "imbalanced-learn (>=0.14.2,<0.15.0)",
-    "scikit-learn (>=1.9.1,<2.0.0)"
+    "scikit-learn (>=1.9.1,<2.0.0)",
+    "shap (>=0.54.1,<0.55)",
+    "interpret (>=0.7.8,<0.8)"
 ]
 
 
